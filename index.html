@@ -1,0 +1,291 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+<title>PONG 乒乓球遊戲</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #101820;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 {
+  color: #00e5ff;
+}
+
+#score {
+  font-size: 30px;
+  margin: 15px;
+}
+
+canvas {
+  background: #172b3a;
+  border: 3px solid #00e5ff;
+  width: 95%;
+  max-width: 800px;
+  touch-action: none;
+}
+
+button {
+  padding: 12px 22px;
+  margin: 8px;
+  border: none;
+  border-radius: 10px;
+  background: #00c8e8;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+button:active {
+  background: #008ba5;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>PONG 乒乓球</h1>
+
+<div id="score">
+  玩家：0 | 電腦：0
+</div>
+
+<canvas id="game"
+width="800" height="450">
+</canvas>
+
+<div>
+  <button onclick="startGame()">開始遊戲</button>
+  <button onclick="pauseGame()">暫停</button>
+  <button onclick="resetGame()">重新開始</button>
+</div>
+
+<p>用手指在遊戲畫面上下移動控制球拍。</p>
+
+<script>
+const canvas =
+document.getElementById("game");
+
+const ctx = canvas.getContext("2d");
+
+let player = {
+  x: 20,
+  y: 175,
+  w: 15,
+  h: 100
+};
+
+let computer = {
+  x: 765,
+  y: 175,
+  w: 15,
+  h: 100
+};
+
+let ball = {
+  x: 400,
+  y: 225,
+  r: 10,
+  vx: 5,
+  vy: 3
+};
+
+let playerScore = 0;
+let computerScore = 0;
+let running = false;
+let animationId = null;
+
+function drawRect(x,y,w,h,color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x,y,w,h);
+}
+
+function drawBall() {
+  ctx.beginPath();
+  ctx.arc(
+    ball.x,
+    ball.y,
+    ball.r,
+    0,
+    Math.PI * 2
+  );
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+}
+
+function draw() {
+  ctx.clearRect(
+    0, 0,
+    canvas.width,
+    canvas.height
+  );
+
+  drawRect(
+    player.x, player.y,
+    player.w, player.h,
+    "#00e5ff"
+  );
+
+  drawRect(
+    computer.x, computer.y,
+    computer.w, computer.h,
+    "#ff4081"
+  );
+
+  drawBall();
+
+  ctx.setLineDash([10,10]);
+  ctx.strokeStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(400,0);
+  ctx.lineTo(400,450);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function update() {
+  if (!running) return;
+
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+
+  if (
+    ball.y < ball.r ||
+    ball.y > canvas.height - ball.r
+  ) {
+    ball.vy *= -1;
+  }
+
+  // 電腦球拍移動
+  let target = ball.y - computer.h / 2;
+  computer.y += (target - computer.y) * 0.07;
+
+  computer.y = Math.max(
+    0,
+    Math.min(350, computer.y)
+  );
+
+  // 玩家球拍碰撞
+  if (
+    ball.x - ball.r < player.x + player.w &&
+    ball.y > player.y &&
+    ball.y < player.y + player.h &&
+    ball.vx < 0
+  ) {
+    ball.vx *= -1.05;
+  }
+
+  // 電腦球拍碰撞
+  if (
+    ball.x + ball.r > computer.x &&
+    ball.y > computer.y &&
+    ball.y < computer.y + computer.h &&
+    ball.vx > 0
+  ) {
+    ball.vx *= -1.05;
+  }
+
+  // 計分
+  if (ball.x < 0) {
+    computerScore++;
+    newRound();
+  }
+
+  if (ball.x > canvas.width) {
+    playerScore++;
+    newRound();
+  }
+
+  updateScore();
+  draw();
+
+  animationId = requestAnimationFrame(update);
+}
+
+function newRound() {
+  ball.x = 400;
+  ball.y = 225;
+  ball.vx = Math.random() > 0.5 ? 5 : -5;
+  ball.vy = 3;
+}
+
+function updateScore() {
+  document.getElementById("score").textContent =
+    "玩家：" + playerScore +
+    " | 電腦：" + computerScore;
+}
+
+function startGame() {
+  if (running) return;
+
+  running = true;
+  update();
+}
+
+function pauseGame() {
+  running = false;
+
+  if (animationId !== null) {
+    cancelAnimationFrame(animationId);
+    animationId = null;
+  }
+}
+
+function resetGame() {
+  pauseGame();
+
+  playerScore = 0;
+  computerScore = 0;
+
+  player.y = 175;
+  computer.y = 175;
+
+  newRound();
+  updateScore();
+  draw();
+}
+
+// 觸控控制
+function movePlayer(event) {
+  const rect = canvas.getBoundingClientRect();
+
+  const scaleY = canvas.height / rect.height;
+
+  const touchY =
+    (event.clientY - rect.top) * scaleY;
+
+  player.y = Math.max(
+    0,
+    Math.min(
+      canvas.height - player.h,
+      touchY - player.h / 2
+    )
+  );
+
+  draw();
+}
+
+canvas.addEventListener(
+  "pointermove",
+  movePlayer
+);
+
+draw();
+updateScore();
+
+</script>
+
+</body>
+</html>
